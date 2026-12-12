@@ -1,0 +1,119 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Helper functions for entity validation
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['userId', 'displayName']) &&
+        data.keys().hasOnly(['userId', 'email', 'displayName', 'preferredModel', 'targetGradeLevel', 'voicePersona', 'createdAt', 'updatedAt']) &&
+        data.userId == uid &&
+        data.displayName is string && data.displayName.size() <= 128 &&
+        (!('preferredModel' in data) || (data.preferredModel is string && data.preferredModel.size() <= 64)) &&
+        (!('targetGradeLevel' in data) || (data.targetGradeLevel is string && data.targetGradeLevel.size() <= 64)) &&
+        (!('voicePersona' in data) || (data.voicePersona is string && data.voicePersona.size() <= 64));
+    }
+
+    function isValidConversation(data, convId) {
+      return data.keys().hasAll(['id', 'userId', 'title', 'subject', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'title', 'subject', 'modelPreference', 'createdAt', 'updatedAt']) &&
+        data.id == convId &&
+        data.userId == request.auth.uid &&
+        data.title is string && data.title.size() <= 200 &&
+        data.subject is string && data.subject.size() <= 64 &&
+        (!('modelPreference' in data) || (data.modelPreference is string && data.modelPreference.size() <= 64));
+    }
+
+    function isValidMessage(data, convId, msgId) {
+      return data.keys().hasAll(['id', 'conversationId', 'userId', 'role', 'content', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'conversationId', 'userId', 'role', 'content', 'modelUsed', 'groundingSources', 'mediaUrl', 'mediaType', 'createdAt']) &&
+        data.id == msgId &&
+        data.conversationId == convId &&
+        data.userId == request.auth.uid &&
+        (data.role == 'user' || data.role == 'assistant') &&
+        data.content is string && data.content.size() <= 30000;
+    }
+
+    function isValidLessonPath(data, pathId) {
+      return data.keys().hasAll(['id', 'userId', 'title', 'subject', 'difficulty', 'totalModules', 'completedModules', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'title', 'subject', 'description', 'difficulty', 'totalModules', 'completedModules', 'modulesData', 'createdAt', 'updatedAt']) &&
+        data.id == pathId &&
+        data.userId == request.auth.uid &&
+        data.title is string && data.title.size() <= 200 &&
+        data.subject is string && data.subject.size() <= 64 &&
+        data.totalModules is int && data.totalModules >= 0 &&
+        data.completedModules is int && data.completedModules >= 0;
+    }
+
+    // User profile rules
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(userId) && isValidUserProfile(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(userId) && isValidUserProfile(incoming(), userId) &&
+                    incoming().userId == existing().userId;
+      allow delete: if isOwner(userId);
+    }
+
+    // Conversations collection
+    match /conversations/{conversationId} {
+      allow get, delete: if isSignedIn() && isValidId(conversationId) && resource.data.userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(conversationId) && isValidConversation(incoming(), conversationId);
+      allow update: if isSignedIn() && isValidId(conversationId) && resource.data.userId == request.auth.uid &&
+                    isValidConversation(incoming(), conversationId) &&
+                    incoming().userId == existing().userId &&
+                    incoming().id == existing().id &&
+                    incoming().createdAt == existing().createdAt;
+
+      // Messages subcollection
+      match /messages/{messageId} {
+        allow get, delete: if isSignedIn() && isValidId(conversationId) && isValidId(messageId) && resource.data.userId == request.auth.uid;
+        allow list: if isSignedIn() && isValidId(conversationId) && resource.data.userId == request.auth.uid;
+        allow create: if isSignedIn() && isValidId(conversationId) && isValidId(messageId) &&
+                      get(/databases/$(database)/documents/conversations/$(conversationId)).data.userId == request.auth.uid &&
+                      isValidMessage(incoming(), conversationId, messageId);
+        allow update: if isSignedIn() && isValidId(conversationId) && isValidId(messageId) && resource.data.userId == request.auth.uid &&
+                      isValidMessage(incoming(), conversationId, messageId) &&
+                      incoming().userId == existing().userId &&
+                      incoming().id == existing().id &&
+                      incoming().conversationId == existing().conversationId &&
+                      incoming().createdAt == existing().createdAt;
+      }
+    }
+
+    // Lesson Paths collection
+    match /lessonPaths/{lessonPathId} {
+      allow get, delete: if isSignedIn() && isValidId(lessonPathId) && resource.data.userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(lessonPathId) && isValidLessonPath(incoming(), lessonPathId);
+      allow update: if isSignedIn() && isValidId(lessonPathId) && resource.data.userId == request.auth.uid &&
+                    isValidLessonPath(incoming(), lessonPathId) &&
+                    incoming().userId == existing().userId &&
+                    incoming().id == existing().id &&
+                    incoming().createdAt == existing().createdAt;
+    }
+  }
+}

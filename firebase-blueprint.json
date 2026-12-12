@@ -1,0 +1,90 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile containing educational settings and preferences",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 256 },
+        "displayName": { "type": "string", "maxLength": 128 },
+        "preferredModel": { "type": "string", "maxLength": 64 },
+        "targetGradeLevel": { "type": "string", "maxLength": 64 },
+        "voicePersona": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "An independent academic conversation session",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "subject": { "type": "string", "maxLength": 64 },
+        "modelPreference": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "title", "subject", "createdAt", "updatedAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "A single user or tutor message in a conversation",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "conversationId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "string", "maxLength": 30000 },
+        "modelUsed": { "type": "string", "maxLength": 64 },
+        "groundingSources": { "type": "string", "maxLength": 5000 },
+        "mediaUrl": { "type": "string", "maxLength": 5000 },
+        "mediaType": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "conversationId", "userId", "role", "content", "createdAt"]
+    },
+    "LessonPath": {
+      "title": "LessonPath",
+      "description": "Personalized academic curriculum and mastery steps",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "subject": { "type": "string", "maxLength": 64 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "difficulty": { "type": "string", "maxLength": 64 },
+        "totalModules": { "type": "integer" },
+        "completedModules": { "type": "integer" },
+        "modulesData": { "type": "string", "maxLength": 20000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "title", "subject", "difficulty", "totalModules", "completedModules", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Stores user settings, grade level, and preferences"
+    },
+    "/conversations/{conversationId}": {
+      "schema": "Conversation",
+      "description": "User's academic chat conversations"
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": "Message",
+      "description": "Chronological messages within a conversation"
+    },
+    "/lessonPaths/{lessonPathId}": {
+      "schema": "LessonPath",
+      "description": "Personalized multi-step lesson paths"
+    }
+  }
+}

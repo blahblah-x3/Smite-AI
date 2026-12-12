@@ -1,0 +1,6 @@
+{
+  "name": "PROJECT SPARK 2.0",
+  "description": "An intelligent learning companion that makes difficult concepts understandable, helps students build confidence, and supports independent learning.",
+  "requestFramePermissions": ["microphone", "camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
